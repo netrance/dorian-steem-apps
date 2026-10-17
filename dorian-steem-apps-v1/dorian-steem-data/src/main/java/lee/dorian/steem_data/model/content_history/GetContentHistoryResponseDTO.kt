@@ -25,10 +25,18 @@ data class ContentHistoryResultDTO(
         val titleIdx = cols?.title ?: DEFAULT_TITLE_INDEX
         val bodyIdx = cols?.body ?: DEFAULT_BODY_INDEX
 
-        // An edit carries only the fields it changed, and the unchanged ones come back as "".
-        // An empty title therefore means "same as before", not "the title was cleared", so it
-        // is filled in from the latest earlier revision that did carry one. Without this, a
-        // revision would be shown with no title even though the post had one all along.
+        // An empty title or json_metadata means "this revision does not report that field",
+        // not "the field was empty". It is filled in from the latest earlier revision that did
+        // report one, so that every item is a whole post rather than a list of what changed.
+        //
+        // What makes this the right reading, rather than a guess: chainsmokerslav/python-04-39
+        // has three revisions and only the first reports a title, yet the post still carries
+        // that title today. Reading the empty ones as "no title" would show two revisions of a
+        // titleless post that never existed. (the response examples at the bottom of this file
+        // show the rows)
+        //
+        // The two fields are carried forward independently, because a revision can report one
+        // and not the other.
         var lastTitle = ""
         var lastJsonMetadata = ""
 
@@ -46,8 +54,11 @@ data class ContentHistoryResultDTO(
             ContentHistoryDTO(
                 time = time,
                 title = lastTitle,
-                // The blockchain stores an edited body as a patch, but SDS applies the patches
-                // itself, so this is always the whole body of that revision.
+                // The body is not carried forward, because unlike the other two it always
+                // arrives whole: across 204 revisions of 190 posts, title came back empty 11
+                // times and json_metadata once, while body never did. If that ever stops
+                // holding, the body assertions in ReadContentHistoryUseCaseTest and
+                // SteemWorldRepositoryImplTest are what will catch it.
                 body = row.getOrNull(bodyIdx) as? String ?: "",
                 jsonMetadata = lastJsonMetadata
             )
@@ -168,9 +179,10 @@ data class ContentHistoryMetadataDTO(
 //     }
 // }
 //
-// Example of a successful response whose edits left the title and the metadata untouched.
-// (chainsmokerslav/python-04-39) The live post still carries the title of the first revision,
-// which is why an empty title is read as "unchanged" rather than as an empty title.
+// Example of a response where only the first revision reports a title.
+// (chainsmokerslav/python-04-39) The post still carries that title today, which is why an
+// empty title is read as "not reported here" rather than as an empty title. Note that the
+// third row reports json_metadata while leaving title empty: the two are independent.
 // {
 //     "code": 0,
 //     "result": {

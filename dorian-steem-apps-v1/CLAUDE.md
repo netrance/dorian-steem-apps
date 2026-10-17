@@ -168,7 +168,7 @@ only when the official API cannot do the job or would be unreasonably complex.
 | Service | `SteemService` | `SteemWorldService` |
 | Protocol | JSON-RPC over POST | REST with path parameters (GET) |
 | Repository | `SteemRepository` / `SteemRepositoryImpl` | `SteemWorldRepository` / `SteemWorldRepositoryImpl` |
-| Used for | posts, profiles, wallets, account history, global properties | delegations, transfers, rewards |
+| Used for | posts, profiles, wallets, account history, global properties | delegations, transfers, rewards, a post's edit history |
 
 SteemWorld responses have their own shape (`{code, error, result{cols, rows}}`) and report
 errors with HTTP 200 plus a non-zero `code`. The full procedure for adding a SteemWorld

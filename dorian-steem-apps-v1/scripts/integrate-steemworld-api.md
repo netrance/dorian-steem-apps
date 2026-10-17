@@ -22,6 +22,7 @@ STEEM 공식 APPBASE API 연동 절차는 [generate-steem-api-integration.md](ge
 | 위임 내역 (incoming/outgoing/expiring) | `delegations_api/*` | 공식 API에 expiring 조회가 없음 |
 | 송금 내역 (보낸/받은) | `transfers_api/getTransfersByTypeFrom`, `getTransfersByTypeTo` | `account_history_api`는 op 필터링 후 클라이언트 가공 부담이 큼 |
 | 보상 내역 (author/curation) | `rewards_api/getRewards` | 공식 API는 전체 이력 조회가 사실상 불가능 |
+| 글의 수정 이력 | `content_history_api/getContentHistory` | 공식 API에 대응 기능이 없음. 현재 글만 돌려주고 이전 개정판은 조회할 수 없다 |
 
 ---
 
@@ -54,6 +55,9 @@ STEEM 공식 APPBASE API 연동 절차는 [generate-steem-api-integration.md](ge
      오름차순 고정**이며, limit을 넘는 행은 시간 범위의 **최신 쪽**을 잘라낸다.
      → 최신순 목록이 필요하면 시간 범위를 끝까지 읽은 뒤 클라이언트에서 뒤집어야 한다.
    - `rewards_api`는 `fromTime`에 `0`을 주면 에러 → 전체 범위는 `1-9999999999`.
+   - `content_history_api`: 전체 이력 보유(보관 기간 설정이 없다). **`limit`·`offset`·
+     `orderBy`·`orderDir`이 아예 없다.** 경로 파라미터가 `:author`/`:permlink` 뿐이라
+     전체가 한 번에 시간 오름차순으로 온다. → 최신순이 필요하면 Repository에서 뒤집는다.
 
 6. **`transfers_api/getTransfers`의 `from`/`to`는 AND 조건이다.**
    한 계정의 송/수신을 합치려면 2회 호출 + 클라이언트 병합이 필요하다. 화면을
@@ -61,6 +65,18 @@ STEEM 공식 APPBASE API 연동 절차는 [generate-steem-api-integration.md](ge
 
 7. **시간은 Unix timestamp(초) 단위다.** 도메인 모델로 넘길 때 로컬 시간 문자열
    (`yyyy-MM-dd HH:mm`)로 변환한다.
+
+8. **빈 값이 "값이 없다"는 뜻이 아닐 수 있다.**
+   `content_history_api`는 글의 개정판마다 한 행을 주는데, `title`과 `json_metadata`가
+   빈 문자열로 오는 행이 있다. 그 개정판에 제목이 없었다는 뜻이 **아니다.** 예를 들어
+   `chainsmokerslav/python-04-39`은 개정판 3건 중 첫 행만 제목을 담고 있는데, 그 글의
+   현재 제목이 바로 그 제목이다.
+   → 빈 값을 그대로 매핑하면 존재하지 않았던 "제목 없는 글"이 화면에 나온다. 직전의
+   값을 이어받아야 하며, 필드마다 독립적으로 이어받아야 한다(한 필드만 담고 다른
+   필드는 비어 있는 행이 있다).
+   → 같은 응답 안에서도 필드마다 다르다. 글 190개 / 개정판 204건을 조사했을 때
+   `title`은 11건, `json_metadata`는 1건이 비어 있었지만 `body`는 **0건**이었다.
+   **필드별로 확인해야 하고, 한 필드의 동작을 다른 필드에 일반화하면 안 된다.**
 
 ---
 
@@ -104,7 +120,12 @@ curl -s "https://sds.steemworld.org/rewards_api/getRewards/author_reward/invalid
 ```
 
 확인할 것: `cols`의 키와 순서 / 각 열의 타입 / limit 초과 시 잘리는 방향 /
-정렬 방향 / 무효 입력 시의 `code`·`error`.
+정렬 방향 / 무효 입력 시의 `code`·`error` / **빈 값으로 오는 열이 있는지, 있다면 그것이
+"값이 없음"인지 "이 행은 알려주지 않음"인지**(§2-8).
+
+마지막 항목은 한 건만 보면 놓친다. 같은 열이 어떤 행에서는 채워져 오고 다른 행에서는
+비어 오는 경우가 있으므로, **여러 건을 조회해 열별로 빈 값 비율을 세어 보는 것**이 가장
+확실하다.
 
 ### Step 1. Response DTO 작성 (data 모듈)
 
