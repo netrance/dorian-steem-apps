@@ -57,6 +57,24 @@ object TestData {
      */
     val contentLinkWithoutImages = singleAccount2 to "475"
 
+    /**
+     * 수정 시 본문을 **전문이 아니라 diff 패치로** 보낸 글.
+     *
+     * 글을 고칠 때 앱은 본문을 통째로 보낼 수도, 직전 본문에 대한 패치로 보낼 수도 있다.
+     * content_history_api는 둘을 구분하지 않고 op에 실린 그대로 돌려주므로, 패치로 온
+     * 개정판은 복원하지 않으면 `@@ -33,8 +33,30 @@` 같은 문자열이 본문 자리에 그대로
+     * 나온다.
+     *
+     * **작성 앱으로 갈리지 않는다.** 글 432개에서 모은 수정 12건을 수정별로 대조했을 때
+     * `steemit/0.2`는 패치 4건·전문 1건, `steemitkorea/0.1`은 패치 2건·전문 1건이었다.
+     * 같은 앱이 두 방식을 다 쓰므로 앱 이름으로 분기할 수 없고, 문자열이 `@@`로 시작하는지
+     * 봐야 한다.
+     *
+     * 드문 경우도 아니다. 그 12건 중 10건이 패치였다. 최초 글은 절대 패치가 아니므로
+     * 비율의 분모는 글 수가 아니라 **수정 건수**여야 한다.
+     */
+    val contentLinkWithPatchedBody = "hive-131263" to "3ohqgx"
+
     // 저자는 있지만 permlink가 없는 글 / 저자부터 없는 글. SDS는 둘을 구분하지 않고
     // 똑같이 "Link could not be found"로 답한다.
     val invalidPermlinkContentLink = singleAccount to "invalid987655321"

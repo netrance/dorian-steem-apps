@@ -20,6 +20,9 @@ dependencies {
     implementation libs.retrofit.adapter.java
     implementation libs.retrofit.converter.gson
 
+    // Restores a post revision whose body arrived as a diff patch. (content_history_api)
+    implementation libs.diff.match.patch
+
     // rx
     implementation libs.rxjava
 

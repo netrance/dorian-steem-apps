@@ -39,6 +39,9 @@ coroutines = "1.7.3"
 coilCompose = "2.7.0"
 commonmark = "0.20.0"
 jsoup = "1.16.1"
+# 글 수정 시 본문을 diff 패치로 보내는 앱이 있어(steemitkorea/0.1 등), 개정판 본문을
+# 복원하려면 체인과 같은 알고리즘이 필요하다. 런타임 의존성이 없는 28KB 라이브러리다.
+diffMatchPatch = "1.2"
 junit = "4.13.2"
 
 # toRoute()가 실제 android.os.Bundle을 거치므로, ViewModel 테스트에는 프레임워크
@@ -105,6 +108,7 @@ coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose"
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+diff-match-patch = { module = "org.bitbucket.cowwoc:diff-match-patch", version.ref = "diffMatchPatch" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll" }

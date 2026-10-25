@@ -24,6 +24,10 @@ class ReadContentHistoryUseCaseTest : CommonPartOfViewModelTest() {
             Assert.assertEquals(16, contentHistory.time.length)
             Assert.assertTrue(contentHistory.title.isNotEmpty())
             Assert.assertTrue(contentHistory.body.isNotEmpty())
+            // An edit can report the body as a diff patch instead of as whole text, and a
+            // patch that reaches the screen is shown as "@@ -33,8 +33,30 @@" where the post
+            // should be. Every body that leaves the data layer has to be whole text.
+            Assert.assertFalse(contentHistory.body.startsWith("@@"))
         }
     }
 
@@ -89,6 +93,25 @@ class ReadContentHistoryUseCaseTest : CommonPartOfViewModelTest() {
         with(apiResult as ApiResult.Success) {
             Assert.assertEquals(1, data.size)
             testContentHistoryList(data)
+        }
+    }
+
+    // Test case 7: A post whose edit reported the body as a diff patch rather than as whole
+    // text. The patch has to be applied against the previous revision, the way the blockchain
+    // applies it, or the raw patch text ends up on the screen in place of the post.
+    @Test
+    fun readContentHistory_case7() = runTest {
+        val (author, permlink) = TestData.contentLinkWithPatchedBody
+        val apiResult = readContentHistoryUseCase(author, permlink)
+        Assert.assertTrue(apiResult is ApiResult.Success)
+
+        with(apiResult as ApiResult.Success) {
+            Assert.assertTrue(data.size > 1)
+            testContentHistoryList(data)
+            // The revisions are latest first, so the oldest is the post as published and the
+            // newest is the post as it reads now. Applying the patch makes the newest longer.
+            Assert.assertTrue(data.first().body.length > data.last().body.length)
+            Assert.assertTrue(data.last().body.isNotEmpty())
         }
     }
 

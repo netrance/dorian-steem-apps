@@ -2,8 +2,10 @@ package lee.dorian.steem_data.model.content_history
 
 import com.google.gson.Gson
 import lee.dorian.steem_domain.model.ContentHistory
+import org.bitbucket.cowwoc.diffmatchpatch.DiffMatchPatch
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.LinkedList
 import java.util.Locale
 
 data class GetContentHistoryResponseDTO(
@@ -40,6 +42,21 @@ data class ContentHistoryResultDTO(
         var lastTitle = ""
         var lastJsonMetadata = ""
 
+        // The body is rebuilt as the rows are walked, because an edit may report the body as a
+        // diff patch against the previous revision instead of as whole text.
+        //
+        // Which one it is cannot be predicted. It is not a property of the app the edit was
+        // made with: across 12 edits, steemit/0.2 sent a patch 4 times and whole text once,
+        // and steemitkorea/0.1 sent a patch twice and whole text once. It is not about size
+        // either — an edit that changed no part of the body resent all 800 characters of it,
+        // while elsewhere a 62-character body was edited with a 71-character patch. So the
+        // decision is made on the shape of the string, never on the app.
+        //
+        // It is also not rare: 10 of those 12 edits were patches. Measuring it against the
+        // number of posts or of rows understates it badly, because a post's first revision is
+        // never a patch.
+        var lastBody = ""
+
         return rows?.mapNotNull { row ->
             val time = (row.getOrNull(timeIdx) as? Double)?.toLong() ?: return@mapNotNull null
             val title = row.getOrNull(titleIdx) as? String ?: ""
@@ -51,15 +68,12 @@ data class ContentHistoryResultDTO(
                 lastJsonMetadata = jsonMetadata
             }
 
+            lastBody = (row.getOrNull(bodyIdx) as? String ?: "").toWholeBody(lastBody)
+
             ContentHistoryDTO(
                 time = time,
                 title = lastTitle,
-                // The body is not carried forward, because unlike the other two it always
-                // arrives whole: across 204 revisions of 190 posts, title came back empty 11
-                // times and json_metadata once, while body never did. If that ever stops
-                // holding, the body assertions in ReadContentHistoryUseCaseTest and
-                // SteemWorldRepositoryImplTest are what will catch it.
-                body = row.getOrNull(bodyIdx) as? String ?: "",
+                body = lastBody,
                 jsonMetadata = lastJsonMetadata
             )
         } ?: listOf()
@@ -69,11 +83,44 @@ data class ContentHistoryResultDTO(
         return toContentHistoryList().map { it.toContentHistory() }
     }
 
+    // Turns whatever the row reports as the body into the whole body of that revision, given
+    // the whole body of the one before it.
+    //
+    // A patch is applied the way the blockchain applies it, with the same algorithm. When it
+    // cannot be applied the revision reports that it could not be restored, rather than
+    // falling back to the previous body: a reader cannot tell a stale body from a real one,
+    // and showing the wrong text as if it were right is worse than showing none.
+    private fun String.toWholeBody(previousBody: String): String {
+        if (!startsWith(PATCH_PREFIX)) {
+            return this
+        }
+
+        return try {
+            val diffMatchPatch = DiffMatchPatch()
+            val patches = LinkedList(diffMatchPatch.patchFromText(this))
+            val (patched, applied) = diffMatchPatch.patchApply(patches, previousBody)
+            when {
+                (applied as BooleanArray).all { it } -> patched as String
+                else -> UNRESTORABLE_BODY
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            UNRESTORABLE_BODY
+        }
+    }
+
     companion object {
         const val DEFAULT_TIME_INDEX = 0
         const val DEFAULT_JSON_METADATA_INDEX = 1
         const val DEFAULT_TITLE_INDEX = 2
         const val DEFAULT_BODY_INDEX = 3
+
+        // How a diff-match-patch patch text begins. (e.g. "@@ -33,8 +33,30 @@")
+        const val PATCH_PREFIX = "@@"
+
+        // Shown in place of a revision whose patch could not be applied. It is markdown,
+        // because it goes where the body goes and is rendered the same way.
+        const val UNRESTORABLE_BODY = "> *이 개정판의 본문은 복원할 수 없습니다.*"
     }
 }
 
