@@ -11,25 +11,6 @@
 
 ---
 
-## 진행 중인 작업의 남은 단계
-
-### ContentHistory 화면 (Step 9)
-
-`content_history_api` 연동은 ViewModel까지 끝났다 —
-`PostContentViewModel.flowContentHistoryState` / `readContentHistory()`이며
-`PostContentViewModelTest.readContentHistory`가 이를 검증한다. 남은 것은 Compose 화면이다.
-
-- 포스트 내용 화면에 개정판 목록(수정 일시)과 선택한 개정판 렌더링을 붙인다
-- 답글이 쓰는 `ModalBottomSheet`와 같은 구조를 따르면 된다 (`PostContentFragment.kt`)
-- 절차는 [integrate-steemworld-api.md](../scripts/integrate-steemworld-api.md) Step 9
-
-**먼저 결정해야 할 것:** 개정판이 1건일 때 UI를 어떻게 할지. 수정 이력이 있는 글은
-드물다 — 본인 계정(`dorian-lee`/`dorian-mobileapp`/`dorian-dev`)의 최근 글 60건을
-조회했을 때 **개정판이 2건 이상인 글이 하나도 없었다.** 진입점을 숨길지 "수정 없음"으로
-보여줄지에 따라 화면 구조가 갈린다.
-
----
-
 ## 알려진 결함
 
 ### 위임 조회가 무효 계정을 빈 목록으로 표시한다

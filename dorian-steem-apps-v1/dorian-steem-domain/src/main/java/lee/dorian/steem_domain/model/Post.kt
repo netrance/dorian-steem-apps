@@ -22,5 +22,10 @@ data class Post(
     val promoted: Float,
     val account: String,
     val reputation: Int,
-    val permlink: String
+    val permlink: String,
+    // Whether the post has ever been edited. The API reports the time of the last edit as the
+    // creation time for a post that was never edited, so the two being equal is what says it
+    // was not. This is the cheap way to tell: it comes with the post, while the edit history
+    // itself is a separate call that most posts would make for nothing.
+    val isEdited: Boolean = false
 )

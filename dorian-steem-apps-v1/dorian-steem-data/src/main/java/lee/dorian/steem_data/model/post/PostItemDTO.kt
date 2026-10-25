@@ -120,7 +120,8 @@ data class PostItemDTO(
             promoted,
             author ?: "",
             author_reputation?.toInt() ?: 0,
-            permlink ?: ""
+            permlink ?: "",
+            isEdited = !updated.isNullOrEmpty() && updated != created
         )
     }
 }

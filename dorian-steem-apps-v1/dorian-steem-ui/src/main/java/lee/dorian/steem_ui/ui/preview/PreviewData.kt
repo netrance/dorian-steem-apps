@@ -1,6 +1,7 @@
 package lee.dorian.steem_ui.ui.preview
 
 import lee.dorian.steem_domain.model.ActiveVote
+import lee.dorian.steem_domain.model.ContentHistory
 import lee.dorian.steem_domain.model.Post
 import lee.dorian.steem_domain.model.PostItem
 
@@ -61,5 +62,31 @@ val replyListForTest by lazy {
         postForTest,
         postForTest,
         postForTest
+    )
+}
+
+val contentHistoryListForTest by lazy {
+    listOf(
+        ContentHistory(
+            time = "2022-12-12 12:44",
+            title = "Title For Test",
+            body = "The body as it reads now.\n\n- the third revision",
+            tags = listOf("kr", "kr-dev"),
+            app = "steemit/0.2"
+        ),
+        ContentHistory(
+            time = "2022-12-07 16:47",
+            title = "Title For Test",
+            body = "The body as it read after the first edit.",
+            tags = listOf("kr", "kr-dev"),
+            app = "steemit/0.2"
+        ),
+        ContentHistory(
+            time = "2022-12-06 08:53",
+            title = "Title For Test",
+            body = "The body as it was published.",
+            tags = listOf("kr"),
+            app = "steemit/0.2"
+        )
     )
 }

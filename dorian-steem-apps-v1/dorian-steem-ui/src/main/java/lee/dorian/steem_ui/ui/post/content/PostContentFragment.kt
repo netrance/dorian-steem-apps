@@ -23,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import lee.dorian.dorian_android_ktx.android.context.findActivity
 import lee.dorian.steem_domain.model.ActiveVote
 import lee.dorian.steem_domain.model.Post
 import lee.dorian.dorian_android_ktx.android.webkit.loadMarkdown
+import lee.dorian.steem_ui.model.State
 import lee.dorian.steem_ui.ui.compose.ErrorOrFailure
 import lee.dorian.steem_ui.ui.compose.Loading
 import lee.dorian.steem_ui.ui.preview.postForTest
@@ -58,7 +60,18 @@ fun PostScreen(
     onDownvoteClick: (activeVotes: List<ActiveVote>) -> Unit,
 ) {
     val state by viewModel.flowPostState.collectAsStateWithLifecycle()
+    val contentHistoryState by viewModel.flowContentHistoryState.collectAsStateWithLifecycle()
     var showSheet by remember { mutableStateOf(false) }
+    var showContentHistorySheet by remember { mutableStateOf(false) }
+
+    // The history is read when the sheet is opened rather than when the screen is, because
+    // most posts are never edited and would pay for a call nobody asked for. Re-opening the
+    // sheet does not read it again, since a revision that has already happened cannot change.
+    LaunchedEffect(showContentHistorySheet) {
+        if (showContentHistorySheet && contentHistoryState is State.Empty) {
+            viewModel.readContentHistory()
+        }
+    }
 
     if (state is PostContentState.Empty) {
         viewModel.readPostAndReplies()
@@ -82,7 +95,11 @@ fun PostScreen(
             modifier = Modifier.fillMaxSize().padding(10.dp).verticalScroll(scrollState)
         ) {
             with(post) {
-                PostInfo(title, communityTitle, time, account, reputation.toString())
+                PostInfo(
+                    title, communityTitle, time, account, reputation.toString(),
+                    isEdited = isEdited,
+                    onEditHistoryClick = { showContentHistorySheet = true }
+                )
                 PostContent(post, scrollState)
                 PostTagsRow(tags)
             }
@@ -113,10 +130,26 @@ fun PostScreen(
             ReplyBottomSheet(replies) { showSheet = false }
         }
     }
+
+    if (showContentHistorySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showContentHistorySheet = false }
+        ) {
+            ContentHistoryBottomSheet(contentHistoryState) { showContentHistorySheet = false }
+        }
+    }
 }
 
 @Composable
-fun PostInfo(title: String, communityTitle: String, time: String, account: String, reputation: String) {
+fun PostInfo(
+    title: String,
+    communityTitle: String,
+    time: String,
+    account: String,
+    reputation: String,
+    isEdited: Boolean = false,
+    onEditHistoryClick: () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .background(Color.White)
@@ -139,11 +172,26 @@ fun PostInfo(title: String, communityTitle: String, time: String, account: Strin
                 fontSize = 18.sp,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = time,
-                color = Color.Black,
-                fontSize = 18.sp
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = time,
+                    color = Color.Black,
+                    fontSize = 18.sp
+                )
+                // Only an edited post has a history worth opening, and whether it was edited
+                // comes with the post itself, so this costs no extra call. The history is read
+                // when this is tapped.
+                if (isEdited) {
+                    Text(
+                        text = "✎ edited",
+                        color = Color.Blue,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable { onEditHistoryClick() }
+                    )
+                }
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
