@@ -45,7 +45,8 @@ data class PostItemDTO(
 
     fun toPostItem(): PostItem {
         val thumbnailURL = json_metadata?.getThumbnailURL() ?: ""
-        val imageURLs = json_metadata?.image ?: listOf()
+        val imageURLs = json_metadata?.image?.takeIf { it.isNotEmpty() }
+            ?: extractImageUrlsFromBody(body ?: "")
         val textContent = body?.convertMarkdownToHtml()?.extractTextIfThisIsHtml() ?: "(No text content)"
         val tag = category ?: ""
         val communityTitle = community_title ?: ""
@@ -77,6 +78,16 @@ data class PostItemDTO(
             reputation = author_reputation?.toInt() ?: 0,
             permlink = permlink ?: ""
         )
+    }
+
+    private fun extractImageUrlsFromBody(body: String): List<String> {
+        // 이미지만 있는 줄 (텍스트 혼재 줄 제외)
+        val imageOnlyLinePattern = Regex("""(?m)^\s*(?:!\[.*?]\(https?://\S+?\)\s*)+$""")
+        val urlPattern = Regex("""!\[.*?]\((https?://\S+?)\)""")
+        return imageOnlyLinePattern.findAll(body)
+            .flatMap { urlPattern.findAll(it.value) }
+            .map { it.groupValues[1] }
+            .toList()
     }
 
     fun toPost(): Post {
